@@ -1,0 +1,2325 @@
+openapi: 3.0.3
+info:
+  title: Happy Food API
+  version: 1.5.0
+  description: Auth, posts, bookmarks, reactions, comments, profile management, moderation, admin, search, users, and AI chat for Happy Food backend
+servers:
+  - url: http://localhost:4000
+    description: Local server
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Health
+  - name: Auth
+  - name: Posts
+  - name: Comments
+  - name: UserActions
+  - name: Profile
+  - name: Users
+  - name: Search
+  - name: AI
+  - name: Moderator
+  - name: Admin
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Health check
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+        '500':
+          description: Database error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/signup:
+    post:
+      tags: [Auth]
+      summary: Create a new user account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignupResponse'
+        '409':
+          description: Email already taken
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/signin:
+    post:
+      tags: [Auth]
+      summary: Start login and send 2FA code via email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: 2FA required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Account disabled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/validate/2fa:
+    post:
+      tags: [Auth]
+      summary: Validate 2FA code and exchange for access/refresh tokens
+      parameters:
+        - in: header
+          name: Authorization
+          schema:
+            type: string
+          description: Bearer twoFactorToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Validate2FARequest'
+      responses:
+        '200':
+          description: 2FA validated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Validate2FAResponse'
+        '401':
+          description: Invalid 2FA code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/validate/refresh-token:
+    post:
+      tags: [Auth]
+      summary: Exchange refresh token for a new access token
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+      parameters:
+        - in: header
+          name: Authorization
+          schema:
+            type: string
+          description: Optionally provide the refresh token as Bearer
+      responses:
+        '200':
+          description: New access token issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenRefreshResponse'
+        '400':
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Invalid or expired token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/validate/access-token:
+    get:
+      tags: [Auth]
+      summary: Validate an access token
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Access token is valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessTokenValidationResponse'
+        '401':
+          description: Missing or invalid access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/user-info:
+    get:
+      tags: [Auth]
+      summary: Get profile for the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserInfo'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/posts:
+    post:
+      tags: [Posts]
+      summary: Create a new post with file uploads (multipart/form-data)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreatePostMultipartRequest'
+      responses:
+        '201':
+          description: Post created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatePostResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/posts/json:
+    post:
+      tags: [Posts]
+      summary: Create a new post with JSON payload (legacy endpoint)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePostRequest'
+      responses:
+        '201':
+          description: Post created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatePostResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/posts/all:
+    get:
+      tags: [Posts]
+      summary: List all posts (paginated)
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Paginated posts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  posts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PostSummary'
+
+  /api/posts/discover:
+    get:
+      tags: [Posts]
+      summary: Feed with reactions and bookmark flags
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Post feed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  postList:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PostFeedItem'
+
+  /api/posts/latest:
+    get:
+      tags: [Posts]
+      summary: Latest posts
+      description: |
+        Returns the latest posts. When `details=true`, includes ingredients, steps, reactions, and user actions.
+        User actions (bookmark status, reaction type) are only populated if the request includes a valid authentication token.
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+        - in: query
+          name: details
+          schema:
+            type: boolean
+            description: When true, include ingredients, steps, reactions, and userActions
+      responses:
+        '200':
+          description: Latest posts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  posts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PostDetailWithActions'
+
+  /api/posts/{id}:
+    get:
+      tags: [Posts]
+      summary: Get a single post by id
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Post detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  post:
+                    $ref: '#/components/schemas/PostWithActions'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags: [Posts]
+      summary: Delete a post by ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Post deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Post not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/posts/{id}/comments:
+    get:
+      tags: [Comments]
+      summary: Paginated comments for a post
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 5
+      responses:
+        '200':
+          description: Comments page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentsPage'
+        '404':
+          description: Post not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags: [Comments]
+      summary: Create a comment on a post
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+      responses:
+        '201':
+          description: Comment created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Post not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/user-action/user-action:
+    post:
+      tags: [UserActions]
+      summary: Add/update reaction or bookmark for a post
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserActionRequest'
+      responses:
+        '200':
+          description: Action applied
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Post not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/user-action/bookmarks:
+    get:
+      tags: [UserActions]
+      summary: List bookmarks for the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Bookmarked posts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bookmarks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Bookmark'
+        '401':
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/posts/related/{id}:
+    get:
+      tags: [Posts]
+      summary: Get related posts by post ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Related posts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PostStructure'
+        '404':
+          description: Post not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/posts/{id}/user-action:
+    get:
+      tags: [Posts]
+      summary: Get user's reaction and bookmark status for a specific post
+      description: Returns the authenticated user's reaction type (like, heart, yum, or null) and bookmark status for a given post.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Post ID to get user action for
+      responses:
+        '200':
+          description: User action status retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserActionStatusResponse'
+        '401':
+          description: Unauthorized - authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Post not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/profile/{userId}/bookmarks:
+    get:
+      tags: [Profile]
+      summary: List bookmarked posts for a user (paginated)
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+          description: User ID to get bookmarks for
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Bookmarked posts with reactions and user actions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bookmarkedPosts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PostStructure'
+
+  /api/profile/{userId}/posts:
+    get:
+      tags: [Profile]
+      summary: List posts created by a user (paginated)
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+          description: User ID to get posts for
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: User's posts with reactions and viewer-specific actions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  userPosts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PostStructure'
+
+  /api/profile/edit:
+    post:
+      tags: [Profile]
+      summary: Update user profile (display name, bio, and avatar)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                displayName:
+                  type: string
+                  maxLength: 100
+                bio:
+                  type: string
+                  maxLength: 1000
+                avatar:
+                  type: string
+                  format: binary
+                  description: Profile avatar image file
+      responses:
+        '200':
+          description: Profile updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  profile:
+                    $ref: '#/components/schemas/ProfileResponse'
+        '400':
+          description: No changes provided or validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/search/results:
+    get:
+      tags: [Search]
+      summary: Search users or posts with pagination
+      parameters:
+        - in: query
+          name: category
+          required: true
+          schema:
+            type: string
+            enum: [user, post]
+          description: Category to search in (user or post)
+        - in: query
+          name: query
+          required: true
+          schema:
+            type: string
+            maxLength: 255
+          description: Search query string
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          description: Page number for pagination
+      responses:
+        '200':
+          description: Search results with pagination
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      oneOf:
+                        - $ref: '#/components/schemas/PostStructure'
+                        - $ref: '#/components/schemas/UserInfo'
+                  pagination:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      pageSize:
+                        type: integer
+                      hasMore:
+                        type: boolean
+        '400':
+          description: Missing or invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/users/{user_id}:
+    get:
+      tags: [Users]
+      summary: Get user profile information by user ID
+      parameters:
+        - in: path
+          name: user_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: User ID to retrieve profile for
+      responses:
+        '200':
+          description: User profile information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserInfo'
+        '400':
+          description: Missing userId
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Account is disabled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/users/posts/{user_id}:
+    get:
+      tags: [Users]
+      summary: Get posts by a specific user with pagination
+      parameters:
+        - in: path
+          name: user_id
+          required: true
+          schema:
+            type: string
+          description: User ID to get posts for
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+      responses:
+        '200':
+          description: User's posts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  posts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PostStructure'
+                  pagination:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+
+  /api/users/notifications/list:
+    get:
+      tags: [Users]
+      summary: Get user's notifications with pagination
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+      responses:
+        '200':
+          description: User notifications
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  notifications:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        notificationId:
+                          type: string
+                        userId:
+                          type: string
+                        type:
+                          type: string
+                        content:
+                          type: string
+                        isRead:
+                          type: boolean
+                        createdAt:
+                          type: string
+                          format: date-time
+                  pagination:
+                    type: object
+                    properties:
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                      total:
+                        type: integer
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/users/notifications/{notificationId}/read:
+    patch:
+      tags: [Users]
+      summary: Mark notification as read
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: notificationId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Notification marked as read
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Notification not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/ai/chat:
+    post:
+      tags: [AI]
+      summary: Chat with OpenAI assistant for recipe search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [chatList]
+              properties:
+                chatList:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    type: object
+                    required: [role, content]
+                    properties:
+                      role:
+                        type: string
+                        enum: [user, assistant]
+                      content:
+                        type: string
+                  description: Chat history (max 10 recent messages)
+      responses:
+        '200':
+          description: AI response with recipe suggestions
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      title:
+                        type: string
+                      description:
+                        type: string
+                      url:
+                        type: string
+                  - type: object
+                    properties:
+                      message:
+                        type: string
+        '400':
+          description: Invalid request or chat history exceeds limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: AI service error or invalid response format
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  raw:
+                    type: string
+
+  /api/ai/chat-gemini:
+    post:
+      tags: [AI]
+      summary: Chat with Gemini assistant for recipe search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [chatList]
+              properties:
+                chatList:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    type: object
+                    required: [role, content]
+                    properties:
+                      role:
+                        type: string
+                        enum: [user, assistant]
+                      content:
+                        type: string
+                  description: Chat history (max 10 recent messages)
+      responses:
+        '200':
+          description: AI response with recipe suggestions
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      title:
+                        type: string
+                      description:
+                        type: string
+                      url:
+                        type: string
+                  - type: object
+                    properties:
+                      message:
+                        type: string
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: AI service error or invalid response format
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  raw:
+                    type: string
+
+  /api/moderator/posts:
+    get:
+      tags: [Moderator]
+      summary: Get all posts with filtering and pagination (Moderator only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+        - in: query
+          name: includeDeleted
+          schema:
+            type: boolean
+            default: false
+          description: Include soft-deleted posts
+        - in: query
+          name: userId
+          schema:
+            type: string
+          description: Filter posts by user ID
+        - in: query
+          name: search
+          schema:
+            type: string
+          description: Search in title and description
+      responses:
+        '200':
+          description: List of posts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  posts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PostSummary'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (not a moderator)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/moderator/posts/{postId}:
+    delete:
+      tags: [Moderator]
+      summary: Delete (soft delete) a post by ID (Moderator only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: postId
+          required: true
+          schema:
+            type: string
+          description: Post ID to delete
+      responses:
+        '200':
+          description: Post deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (not a moderator)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Post not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/moderator/comments:
+    get:
+      tags: [Moderator]
+      summary: Get all comments with filtering and pagination (Moderator only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+        - in: query
+          name: includeDeleted
+          schema:
+            type: boolean
+            default: false
+        - in: query
+          name: userId
+          schema:
+            type: string
+          description: Filter comments by user ID
+        - in: query
+          name: postId
+          schema:
+            type: string
+          description: Filter comments by post ID
+        - in: query
+          name: search
+          schema:
+            type: string
+          description: Search in comment text
+      responses:
+        '200':
+          description: List of comments
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  comments:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Comment'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (not a moderator)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/moderator/comments/{commentId}:
+    delete:
+      tags: [Moderator]
+      summary: Delete (soft delete) a comment by ID (Moderator only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: commentId
+          required: true
+          schema:
+            type: string
+          description: Comment ID to delete
+      responses:
+        '200':
+          description: Comment deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (not a moderator)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Comment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/moderator/users:
+    get:
+      tags: [Moderator]
+      summary: Get all users with filtering and pagination (Moderator only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+        - in: query
+          name: role
+          schema:
+            type: string
+            enum: [USER, MODERATOR, ADMIN]
+          description: Filter by user role
+        - in: query
+          name: isActive
+          schema:
+            type: boolean
+          description: Filter by active status
+        - in: query
+          name: search
+          schema:
+            type: string
+          description: Search in username, email, or display name
+      responses:
+        '200':
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserInfo'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (not a moderator)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/moderator/stats:
+    get:
+      tags: [Moderator]
+      summary: Get moderation statistics for dashboard (Moderator only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Moderation statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalPosts:
+                    type: integer
+                  totalComments:
+                    type: integer
+                  totalUsers:
+                    type: integer
+                  deletedPosts:
+                    type: integer
+                  deletedComments:
+                    type: integer
+                  bannedUsers:
+                    type: integer
+                  warnedUsers:
+                    type: integer
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (not a moderator)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/moderator/users/{userId}/warn:
+    post:
+      tags: [Moderator]
+      summary: Warn a user with a reason (Moderator only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+          description: User ID to warn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Reason for the warning
+      responses:
+        '200':
+          description: User warned successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (not a moderator)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/moderator/users/{userId}/ban:
+    post:
+      tags: [Moderator]
+      summary: Ban a user with a reason (Moderator only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+          description: User ID to ban
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Reason for the ban
+      responses:
+        '200':
+          description: User banned successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (not a moderator)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/moderator/users/{userId}/unban:
+    post:
+      tags: [Moderator]
+      summary: Unban a user (Moderator only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+          description: User ID to unban
+      responses:
+        '200':
+          description: User unbanned successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (not a moderator)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/admin/stats:
+    get:
+      tags: [Admin]
+      summary: Get admin statistics (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Admin statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalUsers:
+                    type: integer
+                  totalPosts:
+                    type: integer
+                  totalComments:
+                    type: integer
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (not an admin)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/admin/moderators:
+    get:
+      tags: [Admin]
+      summary: List all moderators (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of moderators
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserInfo'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (not an admin)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags: [Admin]
+      summary: Create a new moderator (Admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '201':
+          description: Moderator created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  userId:
+                    type: string
+        '400':
+          description: Invalid email or validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (not an admin)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/admin/moderators/{userId}:
+    delete:
+      tags: [Admin]
+      summary: Remove a moderator (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Moderator removed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Forbidden (not an admin)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+          nullable: true
+        displayName:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+
+    SignupRequest:
+      type: object
+      required: [email, password]
+      properties:
+        firstName:
+          type: string
+          maxLength: 100
+        lastName:
+          type: string
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+
+    SignupResponse:
+      type: object
+      properties:
+        user:
+          type: object
+          properties:
+            userId:
+              type: string
+            email:
+              type: string
+            firstName:
+              type: string
+              nullable: true
+            lastName:
+              type: string
+              nullable: true
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+
+    LoginResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: require2FA
+        message:
+          type: string
+          example: 2FA code sent to email
+        twoFactorToken:
+          type: string
+          description: Temporary token required for /validate/2fa
+
+    Validate2FARequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          example: '123456'
+
+    Validate2FAResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: 2FA validation successful
+        user:
+          $ref: '#/components/schemas/User'
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+
+    TokenRefreshResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+
+    AccessTokenValidationResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Access token is valid
+        user:
+          type: object
+          properties:
+            userId:
+              type: string
+            username:
+              type: string
+              nullable: true
+
+    UserInfo:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          properties:
+            bio:
+              type: string
+              nullable: true
+            profileImageUrl:
+              type: string
+              nullable: true
+            isVerified:
+              type: boolean
+
+    IngredientInput:
+      type: object
+      properties:
+        itemOrder:
+          type: integer
+        ingredientText:
+          type: string
+
+    StepInput:
+      type: object
+      properties:
+        stepNumber:
+          type: integer
+        stepDescription:
+          type: string
+        imageUrl:
+          type: string
+
+    CreatePostRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        cookTime:
+          type: integer
+        servings:
+          type: integer
+        difficulty:
+          type: string
+          enum: [easy, medium, hard]
+        coverImageUrl:
+          type: string
+        ingredients:
+          type: array
+          items:
+            $ref: '#/components/schemas/IngredientInput'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/StepInput'
+
+    CreatePostMultipartRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          description: Post title
+        description:
+          type: string
+          description: Post description
+        cookTime:
+          type: integer
+          description: Cooking time in minutes
+        servings:
+          type: integer
+          description: Number of servings
+        difficulty:
+          type: string
+          enum: [easy, medium, hard]
+          description: Difficulty level
+        coverImage:
+          type: string
+          format: binary
+          description: Cover image file (multipart upload)
+        ingredients:
+          type: string
+          description: JSON stringified array of ingredients
+        steps:
+          type: string
+          description: JSON stringified array of recipe steps
+        stepImages:
+          type: array
+          items:
+            type: string
+            format: binary
+          description: Step image files (multipart upload)
+
+    CreatePostResponse:
+      type: object
+      properties:
+        postId:
+          type: string
+          example: a1b2c3d4
+
+    PostSummary:
+      type: object
+      properties:
+        postId:
+          type: string
+        userId:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        cookTime:
+          type: integer
+        servings:
+          type: integer
+        difficulty:
+          type: string
+        coverImageUrl:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    PostFeedItem:
+      type: object
+      properties:
+        postId:
+          type: string
+        title:
+          type: string
+        coverImgUrl:
+          type: string
+          nullable: true
+        authorId:
+          type: string
+        authorName:
+          type: string
+          nullable: true
+        cookTime:
+          type: integer
+          nullable: true
+        servings:
+          type: integer
+          nullable: true
+        difficulty:
+          type: string
+          nullable: true
+        reactions:
+          type: object
+          properties:
+            like:
+              type: integer
+            heart:
+              type: integer
+            yum:
+              type: integer
+        userActions:
+          type: object
+          properties:
+            userBookmark:
+              type: boolean
+            userReaction:
+              type: string
+              nullable: true
+
+    PostDetail:
+      allOf:
+        - $ref: '#/components/schemas/PostSummary'
+        - type: object
+          properties:
+            ingredients:
+              type: array
+              items:
+                $ref: '#/components/schemas/IngredientInput'
+            steps:
+              type: array
+              items:
+                $ref: '#/components/schemas/StepInput'
+
+    PostDetailWithActions:
+      allOf:
+        - $ref: '#/components/schemas/PostDetail'
+        - type: object
+          properties:
+            reactions:
+              type: object
+              description: Per-type reaction counts
+              properties:
+                like:
+                  type: integer
+                heart:
+                  type: integer
+                yum:
+                  type: integer
+            userActions:
+              type: object
+              description: Viewer-specific actions (requires authentication)
+              properties:
+                userBookmark:
+                  type: boolean
+                  description: Whether the user has bookmarked this post
+                userReaction:
+                  type: string
+                  nullable: true
+                  enum: [like, heart, yum, null]
+                  description: User's reaction type or null if no reaction
+
+    PostWithActions:
+      allOf:
+        - type: object
+          properties:
+            postId:
+              type: string
+            title:
+              type: string
+            coverImgUrl:
+              type: string
+              nullable: true
+            authorId:
+              type: string
+            authorName:
+              type: string
+              nullable: true
+            cookTime:
+              type: integer
+              nullable: true
+            servings:
+              type: integer
+              nullable: true
+            difficulty:
+              type: string
+              nullable: true
+            reactions:
+              type: object
+              properties:
+                like:
+                  type: integer
+                heart:
+                  type: integer
+                yum:
+                  type: integer
+            userActions:
+              type: object
+              properties:
+                userBookmark:
+                  type: boolean
+                userReaction:
+                  type: string
+                  nullable: true
+            description:
+              type: string
+              nullable: true
+            steps:
+              type: array
+              items:
+                $ref: '#/components/schemas/StepInput'
+
+    Comment:
+      type: object
+      properties:
+        commentId:
+          type: string
+        postId:
+          type: string
+        userId:
+          type: string
+        userName:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        parentCommentID:
+          type: string
+          nullable: true
+        replyCount:
+          type: integer
+
+    CommentsPage:
+      type: object
+      properties:
+        comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            total:
+              type: integer
+            totalPages:
+              type: integer
+
+    UserActionRequest:
+      type: object
+      required: [action, postId]
+      properties:
+        action:
+          type: string
+          enum: [reaction, bookmark]
+        postId:
+          type: string
+        newReaction:
+          type: string
+          nullable: true
+          description: like, heart, yum, or null to remove reaction
+          enum: [like, heart, yum, null]
+        newBookmark:
+          type: boolean
+          description: true to add bookmark, false to remove
+
+    Bookmark:
+      type: object
+      properties:
+        postId:
+          type: string
+        title:
+          type: string
+        coverImgUrl:
+          type: string
+          nullable: true
+        authorId:
+          type: string
+        authorName:
+          type: string
+          nullable: true
+        cookTime:
+          type: integer
+          nullable: true
+        servings:
+          type: integer
+          nullable: true
+        difficulty:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Invalid request
+
+    PostStructure:
+      type: object
+      description: Unified post structure with per-type reactions and viewer-specific actions
+      properties:
+        postId:
+          type: string
+        title:
+          type: string
+        coverImgUrl:
+          type: string
+          nullable: true
+        authorID:
+          type: string
+        authorName:
+          type: string
+          nullable: true
+        cookTime:
+          type: integer
+          nullable: true
+        servings:
+          type: integer
+          nullable: true
+        difficulty:
+          type: string
+          enum: [easy, medium, hard]
+          nullable: true
+        reactions:
+          type: object
+          description: Per-type reaction counts
+          properties:
+            like:
+              type: integer
+            heart:
+              type: integer
+            yum:
+              type: integer
+        userActions:
+          type: object
+          description: Viewer-specific actions (requires authentication)
+          properties:
+            userReaction:
+              type: string
+              nullable: true
+              enum: [like, heart, yum, null]
+              description: User's reaction type or null if no reaction
+            userBookmark:
+              type: boolean
+              description: Whether the user has bookmarked this post
+
+    EditProfileRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+          maxLength: 100
+        bio:
+          type: string
+          maxLength: 1000
+
+    UserActionStatusResponse:
+      type: object
+      description: Response containing user's reaction and bookmark status for a post
+      properties:
+        postId:
+          type: string
+          description: The post ID
+        reactions:
+          type: object
+          description: Count of each reaction type for the post
+          properties:
+            like:
+              type: integer
+              description: Number of like reactions
+            heart:
+              type: integer
+              description: Number of heart reactions
+            yum:
+              type: integer
+              description: Number of yum reactions
+        userActions:
+          type: object
+          properties:
+            userReaction:
+              type: string
+              nullable: true
+              enum: [like, heart, yum, null]
+              description: User's reaction type (like, heart, yum) or null if no reaction
+            userBookmark:
+              type: boolean
+              description: Whether the user has bookmarked this post
+
+    ProfileResponse:
+      type: object
+      properties:
+        userId:
+          type: string
+        username:
+          type: string
+          nullable: true
+        displayName:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        avatarUrl:
+          type: string
+          nullable: true
