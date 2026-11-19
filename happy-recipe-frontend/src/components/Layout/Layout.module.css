@@ -1,0 +1,20 @@
+.hovering-container {
+  position: fixed;
+  right: 2svh;
+  bottom: 10svh;
+  z-index: 1000;
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.container {
+  position: fixed;
+  width: 100svw;
+  height: 100svh;
+
+  display: grid;
+  grid-template-rows: 1fr auto;
+}

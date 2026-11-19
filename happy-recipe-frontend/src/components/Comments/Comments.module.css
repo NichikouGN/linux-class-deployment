@@ -1,0 +1,123 @@
+.comment-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  position: relative;
+}
+
+.comment-main-block {
+  display: flex;
+  gap: 0.5rem;
+
+  width: 100%;
+  position: relative;
+}
+
+.comment-item:has(> .comment-item) > .comment-main-block::before {
+  content: "";
+  position: absolute;
+
+  top: 0;
+  left: calc(10px);
+
+  width: 15px;
+  height: calc(100% + 1rem + 10px);
+
+  border-left: 1px solid var(--theme-text-secondary);
+  border-bottom: 1px solid var(--theme-text-secondary);
+  border-bottom-left-radius: 8px;
+}
+
+.comment-item.is-reply:has(+ .comment-item)::before {
+  content: "";
+  position: absolute;
+
+  top: 0;
+  left: calc(-10px);
+
+  width: 15px;
+  height: calc(100% + 1rem + 10px);
+
+  border-left: 1px solid var(--theme-text-secondary);
+  border-bottom: 1px solid var(--theme-text-secondary);
+  border-bottom-left-radius: 8px;
+}
+
+.comment-author-avatar {
+  position: relative;
+  width: 25px;
+  height: 25px;
+
+  border-radius: 50%;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+
+  border: 1px solid rgba(var(--theme-text-secondary-rgba), 0.5);
+}
+
+.comment-author-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+
+  width: calc(100% - 30px - 0.5rem);
+}
+
+.comment-author {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+
+  color: var(--theme-text-primary);
+  font-weight: 700;
+  font-size: 0.9rem;
+
+  overflow: hidden;
+}
+
+.comment-content {
+  font-size: 0.9rem;
+  color: var(--theme-text-secondary);
+}
+
+.comment-actions {
+  display: flex;
+  align-items: center;
+
+  width: 100%;
+}
+
+.comment-action-btn {
+  display: flex;
+  align-items: center;
+  text-align: center;
+
+  width: calc(100% - 2rem);
+  margin-left: 2rem;
+  padding: 0 0.25rem;
+
+  font-size: 0.8rem;
+  color: var(--theme-text-primary);
+
+  background: none;
+  border: none;
+  outline: none;
+  cursor: pointer;
+}
+
+.comment-action-btn::before,
+.comment-action-btn::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px solid var(--theme-text-secondary);
+}
+
+.comment-action-btn:not(:empty)::before {
+  margin-right: 0.5em;
+}
+
+.comment-action-btn:not(:empty)::after {
+  margin-left: 0.5em;
+}
