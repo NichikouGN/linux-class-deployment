@@ -15,6 +15,7 @@ import { testConnection } from "./config/db.js";
 import rateLimit from "express-rate-limit";
 
 const app = express();
+app.set("trust proxy", 1); // Tin tưởng 1 lớp Reverse Proxy đứng trước (Nginx)
 
 app.use(
   helmet({
